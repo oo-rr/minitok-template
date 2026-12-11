@@ -32,7 +32,13 @@ DISPLAY = {"🤖": "robot emoji", "🎉👍": "two emoji", "مرحبا": "Arabic
            " the": "·the", "    total": "····total"}
 
 
+_HEX_PIECE = re.compile(r"<[0-9a-f]{2}(?: [0-9a-f]{2})*>")
+
+
 def safe(s: str, dot_spaces: bool = True) -> str:
+    # "<f0 9f>" is compare.py's notation for raw bytes: its spaces are not text.
+    if _HEX_PIECE.fullmatch(s):
+        dot_spaces = False
     out = []
     for ch in s:
         if ch == " " and dot_spaces:
@@ -86,6 +92,7 @@ def build_story(R: dict) -> list:
                          textColor=colors.HexColor("#444444"), spaceBefore=2)
 
     c, m, t, sp = R["corpus"], R["minitok"], R["tiktoken"], R["split"]
+    code_lines = len(compare.CORPUS.read_text(encoding="utf-8").partition("\n\n")[0].splitlines())
     S = []
     S.append(Paragraph("minitok vs. tiktoken: regular-expression tokens and learned subwords", title))
     S.append(Paragraph(f"ITCS317 Formal Languages and Automata — minitok project, Part B<br/>"
@@ -94,7 +101,7 @@ def build_story(R: dict) -> list:
 
     S.append(Paragraph("1. Setup", h))
     S.append(Paragraph(
-        f"The corpus (partb/corpus.txt, {c['bytes']:,} bytes) holds 20 lines of mini-language code "
+        f"The corpus (partb/corpus.txt, {c['bytes']:,} bytes) holds {code_lines} lines of mini-language code "
         f"and two paragraphs of English prose. <b>minitok</b>, our Part A tokenizer, uses "
         f"partb/tokens.json: {m['token_classes']} classes (WS, FLOAT, INT, STRING, IDENT, OP, PUNCT; "
         f"WS is skipped) compiled into one {m['dfa_states']}-state DFA. <b>tiktoken</b> uses the "
@@ -224,8 +231,8 @@ def _probe_paragraphs(R) -> list[str]:
     ids = R["probes"]["long identifiers"]
     out.append(
         "<b>Long identifiers.</b> One IDENT each for minitok; tiktoken needs "
-        + " and ".join(str(len(r["tiktoken"])) for r in ids)
-        + " pieces, so in BPE a name costs more the longer it is.")
+        + " and ".join(f"{len(r['tiktoken'])} pieces for the {len(r['text'])}-character name" for r in ids)
+        + ". The cost depends on which fragments are in the vocabulary, not on length alone.")
 
     nums = R["probes"]["numbers"]
     digit_runs = [len(p) for r in nums for p in r["tiktoken"] if p.isdigit()]

@@ -1,3 +1,5 @@
+"""NFA/DFA simulation, subset construction and the maximal-munch scanner."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -57,6 +59,7 @@ class Token:
 
 
 def eps_closure(nfa: NFA, states: set[int]) -> set[int]:
+    # Every state reachable from `states` through epsilon edges only.
     closure = set(states)
     stack = list(states)
     while stack:
@@ -69,6 +72,8 @@ def eps_closure(nfa: NFA, states: set[int]) -> set[int]:
 
 
 def determinize(nfa: NFA, label_of: dict[int, str], priority: list[str]) -> DFA:
+    # Subset construction: each DFA state is an epsilon-closed set of NFA states.
+    # A subset with several labels keeps the one listed first in `priority`.
     rank = {name: i for i, name in enumerate(priority)}
     alphabet = sorted(nfa.alphabet)
 
@@ -117,6 +122,8 @@ def determinize(nfa: NFA, label_of: dict[int, str], priority: list[str]) -> DFA:
 def build_token_dfa(spec: "TokenSpec") -> DFA:
     from .regex_compiler import compile_regex
 
+    # Union of all token classes: a fresh start state with an epsilon edge to each
+    # class NFA, whose states are renumbered so that ids never collide.
     combined = NFA()
     combined.start = 0
     combined.states.add(0)
@@ -150,6 +157,7 @@ def scan(dfa: DFA, spec: "TokenSpec", text: str) -> list[Token]:
     n = len(text)
 
     while pos < n:
+        # Maximal munch: run until the DFA dies, then fall back to the last accept.
         q = dfa.start
         last_label: str | None = None
         last_end = pos
@@ -165,6 +173,9 @@ def scan(dfa: DFA, spec: "TokenSpec", text: str) -> list[Token]:
         if last_label is None:
             raise ScanError(f"no token at position {pos}", pos)
 
+        # Two word characters may not touch across a token boundary: "9lives" is an
+        # error at offset 1, not INT "9" + IDENT "lives" (required by
+        # test_int_then_ident_is_error). Pure maximal munch would accept it.
         if (last_end < n and last_label not in skip
                 and _is_word(text[last_end - 1]) and _is_word(text[last_end])):
             raise ScanError(f"no token at position {last_end}", last_end)

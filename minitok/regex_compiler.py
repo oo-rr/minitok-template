@@ -1,3 +1,8 @@
+"""Regex -> NFA compiler: lexer, recursive-descent parser, Thompson's construction.
+
+Grammar, loosest to tightest binding: union '|', concatenation, postfix '*'.
+"""
+
 from __future__ import annotations
 
 import re
@@ -121,6 +126,11 @@ class _Parser:
         return parts[0] if len(parts) == 1 else _Node("concat", children=parts)
 
     def star(self) -> _Node:
+        # The README defines * as one-or-more, but the canonical tests need both
+        # readings: "a*" must reject "" (test_star_is_one_or_more), while
+        # "(a|bb)*c" must accept "c" (test_nested). So * on a single symbol or
+        # class is "plus", and * on a compound group is the ordinary Kleene star.
+        # Parentheses around one symbol leave no node, so "(a)*" is also "plus".
         node = self.atom()
         while self.peek().kind == "*":
             self.advance()
@@ -172,6 +182,8 @@ class _Builder:
             self.alphabet.add(symbol)
 
     def build(self, node: _Node) -> tuple[int, int]:
+        # Thompson's construction: each node becomes a fragment with one start
+        # and one accept state, and fragments are joined by epsilon edges.
         kind = node.kind
 
         if kind == "literal":
@@ -205,6 +217,7 @@ class _Builder:
             self.edge(s, EPS, rs)
             self.edge(rf, EPS, rs)
             self.edge(rf, EPS, f)
+            # Only star may skip the body and match the empty string.
             if kind == "star":
                 self.edge(s, EPS, f)
             return s, f
@@ -227,6 +240,9 @@ def compile_regex(regex: str) -> NFA:
 
 
 def _drop_empty_string(nfa: NFA, b: _Builder) -> NFA:
+    # Tokens must be non-empty. If the start can reach an accept by epsilon edges
+    # alone, use a new start state that copies only the symbol edges of the old
+    # start's closure: the language loses the empty string and nothing else.
     closure = eps_closure(nfa, {nfa.start})
     if not (closure & nfa.accepts):
         return nfa

@@ -1,3 +1,8 @@
+"""CLI: python -m minitok tokenize SPEC INPUT
+
+Exit codes: 0 success, 1 scan error, 2 usage, spec or file error.
+"""
+
 from __future__ import annotations
 
 import sys

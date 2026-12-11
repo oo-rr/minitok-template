@@ -1,8 +1,11 @@
+"""Character-level byte-pair encoding (BPE) using only the standard library."""
+
 from __future__ import annotations
 
 import re
 from collections import Counter
 
+# A word keeps one leading space (" the"); merges never cross chunk boundaries.
 _CHUNK = re.compile(r" ?\S+|\s+(?!\S)|\s+")
 
 
@@ -35,6 +38,7 @@ def train_bpe(corpus: str, num_merges: int) -> list[tuple[str, str]]:
                 pairs[(x, y)] += freq
         if not pairs:
             break
+        # Most frequent pair; ties go to the smallest pair so training is deterministic.
         best = min(pairs, key=lambda p: (-pairs[p], p))
         merges.append(best)
         for w in seqs:
@@ -46,6 +50,7 @@ def encode(text: str, merges: list[tuple[str, str]]) -> list[str]:
     tokens: list[str] = []
     for chunk in _chunks(text):
         symbols = list(chunk)
+        # Replay the merges in the order they were learned.
         for a, b in merges:
             if len(symbols) < 2:
                 break

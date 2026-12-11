@@ -1,3 +1,8 @@
+"""Token-spec loader: reads the JSON spec, validates it and raises SpecError.
+
+The order of the "tokens" list is the priority order used by the DFA.
+"""
+
 from __future__ import annotations
 
 import json
@@ -88,6 +93,8 @@ def _read_json(source: str | Path):
     try:
         return json.loads(text)
     except json.JSONDecodeError as exc:
+        # Specs may contain regex escapes such as "\+", which strict JSON forbids.
+        # Retry with those backslashes doubled so they reach the regex literally.
         if "escape" in exc.msg:
             try:
                 return json.loads(_INVALID_JSON_ESCAPE.sub(_keep_backslash, text))
@@ -111,6 +118,8 @@ def _read_file(path: Path) -> str:
 
 
 def _has_nonempty_word(nfa) -> bool:
+    # compile_regex already removed the empty string, so any reachable accept state
+    # means that some non-empty string matches.
     seen = {nfa.start}
     stack = [nfa.start]
     while stack:
