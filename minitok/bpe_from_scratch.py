@@ -1,37 +1,58 @@
-"""BONUS — Byte-Pair Encoding from scratch (+2% course-total bonus).
-
-Standard library ONLY in this module (tiktoken is for Part B comparisons,
-not here). Implement:
-
-  train_bpe(corpus: str, num_merges: int) -> list[tuple[str, str]]
-      Learn `num_merges` merge rules from the corpus. Start from the
-      character-level vocabulary; repeatedly merge the most frequent
-      adjacent pair; record rules in order. Ties: deterministic (e.g.,
-      lexicographically smallest pair first).
-
-  encode(text: str, merges: list[tuple[str, str]]) -> list[str]
-      Apply merge rules in training order to `text` (start from its
-      character sequence) and return the final token list.
-
-  decode(tokens: list[str]) -> str
-      Inverse of encode (concatenation).
-
-Autograded by tests/test_bpe_bonus.py. Keep the exact signatures above.
-"""
-
 from __future__ import annotations
+
+import re
+from collections import Counter
+
+_CHUNK = re.compile(r" ?\S+|\s+(?!\S)|\s+")
+
+
+def _chunks(text: str) -> list[str]:
+    return _CHUNK.findall(text)
+
+
+def _merge_pair(symbols: list[str], a: str, b: str) -> list[str]:
+    out: list[str] = []
+    i = 0
+    while i < len(symbols):
+        if i + 1 < len(symbols) and symbols[i] == a and symbols[i + 1] == b:
+            out.append(a + b)
+            i += 2
+        else:
+            out.append(symbols[i])
+            i += 1
+    return out
 
 
 def train_bpe(corpus: str, num_merges: int) -> list[tuple[str, str]]:
-    # TODO(BONUS): implement
-    raise NotImplementedError("train_bpe is not implemented yet (bonus)")
+    words = Counter(_chunks(corpus))
+    seqs = {w: list(w) for w in words}
+    merges: list[tuple[str, str]] = []
+    for _ in range(max(0, num_merges)):
+        pairs: Counter[tuple[str, str]] = Counter()
+        for w, freq in words.items():
+            s = seqs[w]
+            for x, y in zip(s, s[1:]):
+                pairs[(x, y)] += freq
+        if not pairs:
+            break
+        best = min(pairs, key=lambda p: (-pairs[p], p))
+        merges.append(best)
+        for w in seqs:
+            seqs[w] = _merge_pair(seqs[w], *best)
+    return merges
 
 
 def encode(text: str, merges: list[tuple[str, str]]) -> list[str]:
-    # TODO(BONUS): implement
-    raise NotImplementedError("encode is not implemented yet (bonus)")
+    tokens: list[str] = []
+    for chunk in _chunks(text):
+        symbols = list(chunk)
+        for a, b in merges:
+            if len(symbols) < 2:
+                break
+            symbols = _merge_pair(symbols, a, b)
+        tokens.extend(symbols)
+    return tokens
 
 
 def decode(tokens: list[str]) -> str:
-    # TODO(BONUS): implement
-    raise NotImplementedError("decode is not implemented yet (bonus)")
+    return "".join(tokens)

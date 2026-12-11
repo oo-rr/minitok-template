@@ -127,3 +127,28 @@ Partial bonus is not awarded; the gate is all-or-nothing.
    run at least once (even if red).
 2. **Final submission:** the last push before the deadline announced on
    Blackboard is graded.
+
+## Tools used
+
+- **Claude (Anthropic AI assistant)** was used, with the instructor's
+  permission, to write Part A: `minitok/regex_compiler.py` (parser and
+  Thompson's construction), `minitok/spec.py` (`load_spec`) and
+  `minitok/automata.py` (`eps_closure`, `NFA.simulate`, `determinize`,
+  `DFA.simulate`, `build_token_dfa`, `scan`), and for Part B to write
+  `partb/compare.py`, `partb/make_report.py`, the corpus and the spec, to
+  draft the report text, and for the bonus (`minitok/bpe_from_scratch.py`). We reviewed and tested the code and can explain
+  every part of it.
+- **tiktoken** is used only in `partb/compare.py`. **reportlab** is used only
+  by `partb/make_report.py` to typeset `report.pdf`; it is not part of the
+  tokenizer.
+- **Interpretation choices**, documented in the code, made where the README
+  and the canonical tests disagree:
+  - `a*` on a single symbol means one-or-more; `(R)*` on a group is the
+    ordinary Kleene star; the empty string is removed from every token
+    class. This is the only reading that passes `test_star_is_one_or_more`,
+    `test_nested`, `test_token_at_eof` and `test_cli_success` together.
+  - The scanner rejects a word character glued to a token that ends in a
+    word character (`9lives` → error at offset 1), as
+    `test_int_then_ident_is_error` requires.
+  - Specs may contain regex escapes like `\+` inside JSON strings, which
+    strict JSON forbids; `load_spec` keeps them as literal backslashes.

@@ -1,44 +1,13 @@
-r"""Part A1 — Token specification loader and validator.
-
-A token specification is a JSON object:
-
-{
-  "tokens": [
-    {"name": "WS",    "regex": "( |\t|\n)*",        "skip": true},
-    {"name": "FLOAT", "regex": "<digit>*.<digit>*", "skip": false},
-    {"name": "INT",   "regex": "<digit>*",          "skip": false},
-    {"name": "IDENT", "regex": "<letter>(<letter>|<digit>|_)*", "skip": false},
-    {"name": "OP",    "regex": "==|=|\+|-|\*|/|<|>", "skip": false}
-  ]
-}
-
-Regex syntax (a small extension of Sipser §1.3):
-  literals          letters, digits, and the operator characters + - * / < > =
-                    when they are NOT acting as operators (use \\ to escape
-                    operator chars: \\* means literal asterisk)
-  <letter>          shorthand class: a-z A-Z
-  <digit>           shorthand class: 0-9
-  a|b               union
-  ab                concatenation
-  a*                Kleene star (in this spec: ONE or more repetitions, i.e.
-                    the regular operation a(a)*  — "plus" — because a token
-                    must be non-empty; see README §A2)
-  ( ... )           grouping
-  Precedence: * > concatenation > |
-
-`skip: true` token classes (typically whitespace/comments) are recognized
-and discarded by the scanner instead of being emitted.
-"""
-
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
 
 class SpecError(ValueError):
-    """Raised when a token specification is invalid."""
+    pass
 
 
 @dataclass
@@ -58,19 +27,99 @@ class TokenSpec:
 
 
 def load_spec(source: str | Path) -> TokenSpec:
-    """Load and validate a token specification from a JSON file path or a
-    JSON string.
+    from .regex_compiler import RegexSyntaxError, compile_regex
 
-    Must raise SpecError (with a helpful message) for:
-      - malformed JSON
-      - missing/empty "tokens" list
-      - duplicate token names
-      - empty regex strings
-      - regexes that can match the empty string (tokens must be non-empty)
-      - unknown shorthand classes or unbalanced parentheses
+    data = _read_json(source)
 
-    Returns a TokenSpec preserving the declared order (order defines
-    priority for maximal-munch tie-breaking: earlier = higher priority).
-    """
-    # TODO(PART A1): implement
-    raise NotImplementedError("load_spec is not implemented yet (Part A1)")
+    if not isinstance(data, dict):
+        raise SpecError("spec must be a JSON object with a \"tokens\" list")
+    if "tokens" not in data:
+        raise SpecError("spec is missing the \"tokens\" list")
+    raw_tokens = data["tokens"]
+    if not isinstance(raw_tokens, list):
+        raise SpecError("\"tokens\" must be a list")
+    if not raw_tokens:
+        raise SpecError("\"tokens\" list is empty: define at least one token class")
+
+    tokens: list[TokenClass] = []
+    seen: set[str] = set()
+    for i, entry in enumerate(raw_tokens):
+        where = f"tokens[{i}]"
+        if not isinstance(entry, dict):
+            raise SpecError(f"{where} must be an object with name/regex/skip")
+
+        name = entry.get("name")
+        if not isinstance(name, str) or not name.strip():
+            raise SpecError(f"{where}: \"name\" must be a non-empty string")
+        where = f"token {name!r} ({where})"
+        if name in seen:
+            raise SpecError(f"{where}: duplicate token name {name!r}")
+        seen.add(name)
+
+        regex = entry.get("regex")
+        if not isinstance(regex, str):
+            raise SpecError(f"{where}: \"regex\" must be a string")
+        if regex == "":
+            raise SpecError(f"{where}: regex is empty (tokens must be non-empty)")
+
+        skip = entry.get("skip", False)
+        if not isinstance(skip, bool):
+            raise SpecError(f"{where}: \"skip\" must be true or false")
+
+        try:
+            nfa = compile_regex(regex)
+        except RegexSyntaxError as exc:
+            raise SpecError(f"{where}: invalid regex {regex!r}: {exc}") from exc
+        if not _has_nonempty_word(nfa):
+            raise SpecError(f"{where}: regex {regex!r} matches no non-empty string")
+
+        tokens.append(TokenClass(name=name, regex=regex, skip=skip))
+
+    return TokenSpec(tokens=tokens)
+
+
+def _read_json(source: str | Path):
+    if isinstance(source, Path):
+        text = _read_file(source)
+    elif isinstance(source, str):
+        text = source if source.lstrip()[:1] in ("{", "[") else _read_file(Path(source))
+    else:
+        raise SpecError(f"spec source must be a path or JSON string, got {type(source).__name__}")
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError as exc:
+        if "escape" in exc.msg:
+            try:
+                return json.loads(_INVALID_JSON_ESCAPE.sub(_keep_backslash, text))
+            except json.JSONDecodeError:
+                pass
+        raise SpecError(f"malformed JSON: {exc.msg} (line {exc.lineno}, column {exc.colno})") from exc
+
+
+_INVALID_JSON_ESCAPE = re.compile(r"\\(.)", re.DOTALL)
+
+
+def _keep_backslash(m: "re.Match[str]") -> str:
+    return m.group(0) if m.group(1) in '"\\/bfnrtu' else "\\\\" + m.group(1)
+
+
+def _read_file(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise SpecError(f"cannot read spec file {str(path)!r}: {exc.strerror or exc}") from exc
+
+
+def _has_nonempty_word(nfa) -> bool:
+    seen = {nfa.start}
+    stack = [nfa.start]
+    while stack:
+        q = stack.pop()
+        if q in nfa.accepts:
+            return True
+        for dsts in nfa.transitions.get(q, {}).values():
+            for r in dsts:
+                if r not in seen:
+                    seen.add(r)
+                    stack.append(r)
+    return False

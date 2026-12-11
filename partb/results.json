@@ -1,0 +1,395 @@
+{
+  "corpus": {
+    "bytes": 2185,
+    "chars": 2185,
+    "code_chars": 530,
+    "prose_chars": 1653
+  },
+  "minitok": {
+    "dfa_states": 51,
+    "tokens": 411,
+    "token_classes": 7,
+    "distinct_lexemes": 226,
+    "per_class": {
+      "IDENT": 309,
+      "PUNCT": 56,
+      "OP": 25,
+      "INT": 16,
+      "FLOAT": 3,
+      "STRING": 2
+    },
+    "chars_per_token": 5.32
+  },
+  "tiktoken": {
+    "tokens": 503,
+    "vocab_size": 100277,
+    "distinct_ids": 286,
+    "chars_per_token": 4.34
+  },
+  "split": {
+    "code": {
+      "minitok": 105,
+      "tiktoken": 169
+    },
+    "prose": {
+      "minitok": 306,
+      "tiktoken": 333
+    }
+  },
+  "probes": {
+    "rare words": [
+      {
+        "text": "antidisestablishmentarianism",
+        "minitok": [
+          "antidisestablishmentarianism"
+        ],
+        "tiktoken": [
+          "ant",
+          "idis",
+          "establish",
+          "ment",
+          "arian",
+          "ism"
+        ],
+        "bpe": [
+          "an",
+          "t",
+          "i",
+          "d",
+          "is",
+          "est",
+          "ab",
+          "l",
+          "is",
+          "h",
+          "m",
+          "ent",
+          "ar",
+          "i",
+          "an",
+          "is",
+          "m"
+        ]
+      },
+      {
+        "text": "Sipser",
+        "minitok": [
+          "Sipser"
+        ],
+        "tiktoken": [
+          "S",
+          "ip",
+          "ser"
+        ],
+        "bpe": [
+          "S",
+          "i",
+          "p",
+          "s",
+          "er"
+        ]
+      },
+      {
+        "text": "Janahi",
+        "minitok": [
+          "Janahi"
+        ],
+        "tiktoken": [
+          "Jan",
+          "ahi"
+        ],
+        "bpe": [
+          "J",
+          "an",
+          "a",
+          "h",
+          "i"
+        ]
+      }
+    ],
+    "long identifiers": [
+      {
+        "text": "compute_maximal_munch_longest_match",
+        "minitok": [
+          "compute_maximal_munch_longest_match"
+        ],
+        "tiktoken": [
+          "compute",
+          "_max",
+          "imal",
+          "_m",
+          "unch",
+          "_long",
+          "est",
+          "_match"
+        ],
+        "bpe": [
+          "c",
+          "omp",
+          "ut",
+          "e",
+          "_m",
+          "a",
+          "x",
+          "im",
+          "al",
+          "_m",
+          "un",
+          "ch",
+          "_",
+          "l",
+          "ong",
+          "est",
+          "_m",
+          "at",
+          "ch"
+        ]
+      },
+      {
+        "text": "determinize_subset_construction_result",
+        "minitok": [
+          "determinize_subset_construction_result"
+        ],
+        "tiktoken": [
+          "d",
+          "etermin",
+          "ize",
+          "_subset",
+          "_con",
+          "struction",
+          "_result"
+        ],
+        "bpe": [
+          "de",
+          "termin",
+          "iz",
+          "e",
+          "_",
+          "s",
+          "u",
+          "b",
+          "se",
+          "t",
+          "_",
+          "c",
+          "on",
+          "st",
+          "r",
+          "u",
+          "c",
+          "t",
+          "ion",
+          "_",
+          "res",
+          "u",
+          "l",
+          "t"
+        ]
+      }
+    ],
+    "numbers": [
+      {
+        "text": "42",
+        "minitok": [
+          "42"
+        ],
+        "tiktoken": [
+          "42"
+        ],
+        "bpe": [
+          "4",
+          "2"
+        ]
+      },
+      {
+        "text": "9876543210",
+        "minitok": [
+          "9876543210"
+        ],
+        "tiktoken": [
+          "987",
+          "654",
+          "321",
+          "0"
+        ],
+        "bpe": [
+          "9",
+          "8",
+          "7",
+          "6",
+          "5",
+          "4",
+          "3",
+          "2",
+          "1",
+          "0"
+        ]
+      },
+      {
+        "text": "3.14159",
+        "minitok": [
+          "3.14159"
+        ],
+        "tiktoken": [
+          "3",
+          ".",
+          "141",
+          "59"
+        ],
+        "bpe": [
+          "3",
+          ".",
+          "1",
+          "4",
+          "1",
+          "5",
+          "9"
+        ]
+      },
+      {
+        "text": "1,000,000",
+        "minitok": [
+          "1",
+          ",",
+          "000",
+          ",",
+          "000"
+        ],
+        "tiktoken": [
+          "1",
+          ",",
+          "000",
+          ",",
+          "000"
+        ],
+        "bpe": [
+          "1",
+          ",",
+          "00",
+          "0",
+          ",",
+          "00",
+          "0"
+        ]
+      }
+    ],
+    "emoji / non-ASCII": [
+      {
+        "text": "🤖",
+        "minitok": "ScanError at position 0 ('🤖')",
+        "tiktoken": [
+          "<f0 9f>",
+          "<a4>",
+          "<96>"
+        ],
+        "bpe": [
+          "🤖"
+        ]
+      },
+      {
+        "text": "مرحبا",
+        "minitok": "ScanError at position 0 ('م')",
+        "tiktoken": [
+          "م",
+          "ر",
+          "ح",
+          "ب",
+          "ا"
+        ],
+        "bpe": [
+          "م",
+          "ر",
+          "ح",
+          "ب",
+          "ا"
+        ]
+      },
+      {
+        "text": "café",
+        "minitok": "ScanError at position 3 ('é')",
+        "tiktoken": [
+          "ca",
+          "fé"
+        ],
+        "bpe": [
+          "c",
+          "a",
+          "f",
+          "é"
+        ]
+      }
+    ],
+    "whitespace": [
+      {
+        "text": "the",
+        "minitok": [
+          "the"
+        ],
+        "tiktoken": [
+          "the"
+        ],
+        "bpe": [
+          "th",
+          "e"
+        ]
+      },
+      {
+        "text": " the",
+        "minitok": [
+          "the"
+        ],
+        "tiktoken": [
+          " the"
+        ],
+        "bpe": [
+          " the"
+        ]
+      },
+      {
+        "text": "    total",
+        "minitok": [
+          "total"
+        ],
+        "tiktoken": [
+          "   ",
+          " total"
+        ],
+        "bpe": [
+          "  ",
+          " ",
+          " total"
+        ]
+      }
+    ]
+  },
+  "scratch_bpe": {
+    "merges": 200,
+    "base_symbols": 69,
+    "vocab_size": 269,
+    "tokens": 987,
+    "code": 260,
+    "prose": 725,
+    "first_merges": [
+      " a",
+      " t",
+      "in",
+      "  ",
+      " s",
+      "er",
+      "on",
+      "re",
+      " th",
+      "en"
+    ],
+    "longest_tokens": [
+      " 9876543210",
+      " expression",
+      " automaton",
+      " determin",
+      " frequent",
+      " language"
+    ],
+    "distinct_used": 220,
+    "also_single_tiktoken_token": 210
+  }
+}

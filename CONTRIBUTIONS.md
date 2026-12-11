@@ -7,8 +7,8 @@ write "Individual work" in the table below.
 
 | Name | Student ID | GitHub username |
 |---|---|---|
-| <!-- full name --> | <!-- ID --> | <!-- @username --> |
-| <!-- full name --> | <!-- ID --> | <!-- @username --> |
+| Omar Ali | 202303807 | @oo-rr |
+| Abdulaziz Janahi | 202300157 | @diggidee1986-hash |
 
 ## Contributions
 
@@ -17,5 +17,5 @@ report sections). The shares must sum to 100%.
 
 | Member | Main contributions | Approx. share |
 |---|---|---|
-| <!-- name --> | <!-- e.g. A1 spec loader, A2 regex parser, CLI, report §comparison --> | <!-- % --> |
-| <!-- name --> | <!-- e.g. A3 determinization, A4 scanner, examples, report §theory --> | <!-- % --> |
+| Omar Ali | Part A: A1 spec loader (`minitok/spec.py`), A2 regex parser and Thompson's construction (`minitok/regex_compiler.py`), A3 epsilon closure, subset construction and token DFA, A4 maximal-munch scanner (`minitok/automata.py`); running and fixing the autograder tests | 50% |
+| Abdulaziz Janahi | Part B: test corpus and token spec (`partb/corpus.txt`, `partb/tokens.json`), tiktoken comparison script (`partb/compare.py`), report generator and `report.pdf` (all sections); Bonus: BPE from scratch (`minitok/bpe_from_scratch.py`) and the report's BPE vs tiktoken section | 50% |

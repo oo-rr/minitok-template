@@ -1,16 +1,3 @@
-"""Command-line interface (Part A4).
-
-    python -m minitok tokenize SPEC INPUT
-
-SPEC   path to a token-spec JSON file (see minitok/spec.py)
-INPUT  path to a UTF-8 source file to tokenize
-
-Output: one token per line, exactly:  TYPE<TAB>lexeme<TAB>position
-Skip-classes produce no output. On ScanError, print
-    error: no token at position <N>
-to stderr and exit with status 1.
-"""
-
 from __future__ import annotations
 
 import sys
