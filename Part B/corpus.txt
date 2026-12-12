@@ -1,0 +1,25 @@
+total = 3.14 + x_1
+count = 0
+limit = 1000000
+while count < limit {
+    value = compute_maximal_munch_longest_match(count, 42)
+    if value >= 2.71828 {
+        total = total + value * 2
+    }
+    if value != 0 {
+        ratio = total / value
+    }
+    count = count + 1
+}
+message = "tokens are not words"
+print(message, total, ratio)
+determinize_subset_construction_result = build_token_dfa(spec)
+thompson_nfa = compile_regex("letter digit")
+for i = 0; i < 10; i = i + 1 {
+    scan_position[i] = i % 7
+}
+return total == 9876543210
+
+Before a language model reads a single sentence, a tokenizer cuts the raw text into pieces. A classical lexer does this with regular expressions: every token class, such as identifiers, integers or operators, is a regular language, and the union of those languages is compiled into one deterministic finite automaton. The scanner then walks that automaton from the current position, remembers the last accepting state it saw, and emits the longest match. This is the maximal munch rule, and it is the reason why the two characters of an equality test are read as one operator instead of two assignments. Because the automaton has a fixed, finite number of states, the whole scan runs in linear time, and every decision is explainable by pointing at a state and a transition.
+
+Large language models take a different route. Byte pair encoding starts from single bytes and repeatedly merges the most frequent adjacent pair in a training corpus, so frequent words such as the, and or token become single units, while rare words such as antidisestablishmentarianism, Sipser, determinization or Janahi are split into several subword pieces. Numbers behave in a similar way: a long value like 9876543210 or 1,000,000 is broken into short groups of digits, and a constant like 3.14159 may cost more tokens than a short English word. The University of Bahrain course ITCS317 asks us to compare both approaches on the same text in 2026, and the comparison shows how a hand written specification trades coverage for transparency. A regular expression never learns anything from data, while a learned vocabulary never needs a human to list every symbol in advance.
