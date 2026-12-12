@@ -1,7 +1,11 @@
 from __future__ import annotations
 
+import os
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 from datetime import date
 from pathlib import Path
 
@@ -14,17 +18,6 @@ AUTHORS = [
     "Abdulaziz Janahi (202300157)",
 ]
 OUTPUT = ROOT / "report.pdf"
-
-try:
-    from reportlab.lib import colors
-    from reportlab.lib.enums import TA_JUSTIFY
-    from reportlab.lib.pagesizes import A4
-    from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
-    from reportlab.lib.units import cm
-    from reportlab.platypus import (KeepTogether, Paragraph, SimpleDocTemplate,
-                                    Spacer, Table, TableStyle)
-except ImportError:
-    sys.exit("reportlab is not installed: run  pip install reportlab")
 
 import compare
 
@@ -76,38 +69,42 @@ def probe(results, group, text):
     return next(r for r in results["probes"][group] if r["text"] == text)
 
 
-def build_story(R: dict) -> list:
-    ss = getSampleStyleSheet()
-    body = ParagraphStyle("body", parent=ss["BodyText"], fontName="Helvetica",
-                          fontSize=10.5, leading=13.6, alignment=TA_JUSTIFY, spaceAfter=5)
-    h = ParagraphStyle("h", parent=body, fontName="Helvetica-Bold", fontSize=11.5,
-                       leading=14, spaceBefore=7, spaceAfter=3, alignment=0)
-    title = ParagraphStyle("t", parent=body, fontName="Helvetica-Bold", fontSize=15,
-                           leading=18, alignment=0, spaceAfter=2)
-    sub = ParagraphStyle("s", parent=body, fontSize=9.5, leading=12, alignment=0,
-                         textColor=colors.HexColor("#444444"), spaceAfter=8)
-    cell = ParagraphStyle("c", parent=body, fontSize=8.8, leading=10.8, alignment=0, spaceAfter=0)
-    cellb = ParagraphStyle("cb", parent=cell, fontName="Helvetica-Bold")
-    cap = ParagraphStyle("cap", parent=body, fontSize=8.8, leading=11, alignment=0,
-                         textColor=colors.HexColor("#444444"), spaceBefore=2)
+def para(text: str, cls: str = "body") -> str:
+    return f'<p class="{cls}">{text}</p>'
 
+
+def table(rows: list[list[str]], widths_cm: list[float], caption: str,
+          bold_first_col: bool = False, keep: bool = True) -> str:
+    cols = "".join(f'<col style="width:{w}cm">' for w in widths_cm)
+    html = []
+    for i, row in enumerate(rows):
+        cells = "".join(f"<th>{x}</th>" if i == 0 or (bold_first_col and j == 0) else f"<td>{x}</td>"
+                        for j, x in enumerate(row))
+        html.append(f"<tr>{cells}</tr>")
+    cls = ' class="keep"' if keep else ""
+    return (f'<div{cls}><table style="width:{sum(widths_cm):.1f}cm"><colgroup>{cols}</colgroup>'
+            f"<thead>{html[0]}</thead><tbody>{''.join(html[1:])}</tbody></table>"
+            f"{para(caption, 'cap')}</div>")
+
+
+def build_story(R: dict) -> list[str]:
     c, m, t, sp = R["corpus"], R["minitok"], R["tiktoken"], R["split"]
     code_lines = len(compare.CORPUS.read_text(encoding="utf-8").partition("\n\n")[0].splitlines())
     S = []
-    S.append(Paragraph("minitok vs. tiktoken: regular-expression tokens and learned subwords", title))
-    S.append(Paragraph(f"ITCS317 Formal Languages and Automata — minitok project, Part B<br/>"
+    S.append(para("minitok vs. tiktoken: regular-expression tokens and learned subwords", "title"))
+    S.append(para(f"ITCS317 Formal Languages and Automata — minitok project, Part B<br/>"
                        f"{' · '.join(safe(a, dot_spaces=False) for a in AUTHORS)}<br/>"
-                       f"{date.today():%d %B %Y}", sub))
+                       f"{date.today():%d %B %Y}", "sub"))
 
-    S.append(Paragraph("1. Setup", h))
-    S.append(Paragraph(
-        f"The corpus (partb/corpus.txt, {c['bytes']:,} bytes) holds {code_lines} lines of mini-language code "
+    S.append(para("1. Setup", "h"))
+    S.append(para(
+        f"The corpus (Part B/corpus.txt, {c['bytes']:,} bytes) holds {code_lines} lines of mini-language code "
         f"and two paragraphs of English prose. <b>minitok</b>, our Part A tokenizer, uses "
-        f"partb/tokens.json: {m['token_classes']} classes (WS, FLOAT, INT, STRING, IDENT, OP, PUNCT; "
+        f"Part B/tokens.json: {m['token_classes']} classes (WS, FLOAT, INT, STRING, IDENT, OP, PUNCT; "
         f"WS is skipped) compiled into one {m['dfa_states']}-state DFA. <b>tiktoken</b> uses the "
-        f"cl100k_base encoding. All figures come from partb/compare.py.", body))
+        f"cl100k_base encoding. All figures come from Part B/compare.py."))
 
-    S.append(Paragraph("2. Vocabulary size and tokens per corpus", h))
+    S.append(para("2. Vocabulary size and tokens per corpus", "h"))
     rows = [["", "minitok", "tiktoken (cl100k_base)"],
             ["Vocabulary size", f"{m['token_classes']} token classes", f"{t['vocab_size']:,} token ids"],
             ["Tokens, whole corpus", f"{m['tokens']}", f"{t['tokens']}"],
@@ -115,13 +112,10 @@ def build_story(R: dict) -> list:
             ["   prose part", f"{sp['prose']['minitok']}", f"{sp['prose']['tiktoken']}"],
             ["Distinct lexemes / token ids", f"{m['distinct_lexemes']}", f"{t['distinct_ids']}"],
             ["Characters per token", f"{m['chars_per_token']}", f"{t['chars_per_token']}"]]
-    tbl = Table([[Paragraph(x, cellb if i == 0 or j == 0 else cell) for j, x in enumerate(r)]
-                 for i, r in enumerate(rows)], colWidths=[5.6 * cm, 4.6 * cm, 5.4 * cm])
-    tbl.setStyle(_table_style())
-    S.append(KeepTogether([tbl, Paragraph("Table 1. Corpus-level comparison.", cap)]))
+    S.append(table(rows, [5.6, 4.6, 5.4], "Table 1. Corpus-level comparison.", bold_first_col=True))
 
     the, sthe, ind = (probe(R, "whitespace", x) for x in ("the", " the", "    total"))
-    S.append(Paragraph(
+    S.append(para(
         f"The two vocabularies are different objects. minitok has {m['token_classes']} classes, but "
         f"a class such as IDENT is a regular language with infinitely many members, so its lexicon "
         f"is open ({m['distinct_lexemes']} distinct lexemes in this corpus alone). cl100k_base is a "
@@ -131,26 +125,22 @@ def build_story(R: dict) -> list:
         f"{pct_more(sp['prose']['tiktoken'], sp['prose']['minitok'])} on prose). Whitespace explains "
         f"part of the gap: minitok discards it, while tiktoken keeps it inside tokens. 'the' is "
         f"{_n(the['tiktoken'])} and ' the' is {_n(sthe['tiktoken'])} ({show_pieces(sthe['tiktoken'])}), "
-        f"and a four-space indent before 'total' gives {show_pieces(ind['tiktoken'])}.", body))
+        f"and a four-space indent before 'total' gives {show_pieces(ind['tiktoken'])}."))
 
-    S.append(Paragraph("3. Rare words, long identifiers, numbers and emoji", h))
+    S.append(para("3. Rare words, long identifiers, numbers and emoji", "h"))
     prow = [["Input", "minitok", "tiktoken pieces (count)"]]
     for group in ("rare words", "long identifiers", "numbers", "emoji / non-ASCII"):
         for r in R["probes"][group]:
             prow.append([safe(DISPLAY.get(r["text"], r["text"]), dot_spaces=False), show_minitok(r["minitok"]),
                          f"{show_pieces(r['tiktoken'])} ({len(r['tiktoken'])})"])
-    ptbl = Table([[Paragraph(x, cellb if i == 0 else cell) for x in r] for i, r in enumerate(prow)],
-                 colWidths=[4.9 * cm, 5.0 * cm, 6.7 * cm], repeatRows=1)
-    ptbl.setStyle(_table_style())
-    S.append(ptbl)
-    S.append(Paragraph(
-        "Table 2. Token splits of probe inputs. '|' separates tokens; '·' marks a space; "
-        "&lt;hex&gt; is a token that holds raw UTF-8 bytes.", cap))
+    S.append(table(prow, [4.9, 5.0, 6.7],
+                   "Table 2. Token splits of probe inputs. '|' separates tokens; '·' marks a space; "
+                   "&lt;hex&gt; is a token that holds raw UTF-8 bytes.", keep=False))
 
-    S += [Paragraph(x, body) for x in _probe_paragraphs(R)]
+    S += [para(x) for x in _probe_paragraphs(R)]
 
-    S.append(Paragraph("4. From theory to practice", h))
-    S.append(Paragraph(
+    S.append(para("4. From theory to practice", "h"))
+    S.append(para(
         "minitok is the Chapter 1 pipeline. Each token class is a regular expression. Thompson's "
         "construction turns it into an NFA, the subset construction turns the union of all classes "
         "into one DFA, and maximal munch walks that DFA. Its tokens are exactly the strings a finite "
@@ -164,9 +154,9 @@ def build_story(R: dict) -> list:
         "algorithm that, inside each chunk, keeps applying the highest-ranked merge anywhere in the "
         "sequence; tiktoken builds no states or transitions. Regular expressions buy transparency "
         "and guarantees; learned subwords buy coverage of any byte string at the cost of "
-        "explainability.", body))
+        "explainability."))
 
-    S.append(Paragraph("5. Bonus: BPE from scratch", h))
+    S.append(para("5. Bonus: BPE from scratch", "h"))
     b = R["scratch_bpe"]
     picks = [("rare words", "antidisestablishmentarianism"),
              ("long identifiers", "compute_maximal_munch_longest_match"),
@@ -181,11 +171,9 @@ def build_story(R: dict) -> list:
         brows.append([safe(DISPLAY.get(w, w), dot_spaces=False),
                       f"{show_pieces(r['bpe'], 5)} ({len(r['bpe'])})",
                       f"{show_pieces(r['tiktoken'], 5)} ({len(r['tiktoken'])})"])
-    btbl = Table([[Paragraph(x, cellb if i == 0 or j == 0 else cell) for j, x in enumerate(r)]
-                  for i, r in enumerate(brows)], colWidths=[4.9 * cm, 5.6 * cm, 6.1 * cm])
-    btbl.setStyle(_table_style())
-    S.append(KeepTogether([btbl, Paragraph("Table 3. Our BPE (trained on the corpus) vs. tiktoken.", cap)]))
-    S.append(Paragraph(_bpe_paragraph(R), body))
+    S.append(table(brows, [4.9, 5.6, 6.1], "Table 3. Our BPE (trained on the corpus) vs. tiktoken.",
+                   bold_first_col=True))
+    S.append(para(_bpe_paragraph(R)))
     return S
 
 
@@ -262,26 +250,69 @@ def _probe_paragraphs(R) -> list[str]:
     return out
 
 
-def _table_style() -> TableStyle:
-    return TableStyle([
-        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#E8ECF2")),
-        ("LINEBELOW", (0, 0), (-1, 0), 0.6, colors.HexColor("#8A94A6")),
-        ("LINEBELOW", (0, -1), (-1, -1), 0.6, colors.HexColor("#8A94A6")),
-        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F7F8FA")]),
-        ("VALIGN", (0, 0), (-1, -1), "TOP"),
-        ("TOPPADDING", (0, 0), (-1, -1), 2.5),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 2.5),
-    ])
+CSS = """
+@page { size: A4; margin: 1.9cm 2.2cm; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Helvetica, Arial, sans-serif; font-size: 10.5pt; line-height: 13.6pt; }
+p { margin: 0 0 5pt; text-align: justify; }
+p.title { font-size: 15pt; line-height: 18pt; font-weight: bold; text-align: left; margin-bottom: 2pt; }
+p.sub { font-size: 9.5pt; line-height: 12pt; color: #444; text-align: left; margin-bottom: 8pt; }
+p.h { font-size: 11.5pt; line-height: 14pt; font-weight: bold; text-align: left;
+      margin: 7pt 0 3pt; break-after: avoid; }
+p.cap { font-size: 8.8pt; line-height: 11pt; color: #444; text-align: left; margin-top: 2pt; }
+.keep, tr { break-inside: avoid; }
+table { border-collapse: collapse; table-layout: fixed; margin: 0 auto;
+        border-bottom: 0.6pt solid #8A94A6; font-size: 8.8pt; line-height: 10.8pt; }
+th, td { padding: 2.5pt 6pt; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+thead th { background: #E8ECF2; border-bottom: 0.6pt solid #8A94A6; }
+tbody tr:nth-child(even) { background: #F7F8FA; }
+html { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+"""
+
+
+def find_browser() -> str:
+    names = ["msedge", "google-chrome", "chrome", "chromium", "chromium-browser"]
+    paths = [shutil.which(n) for n in names]
+    for var in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"):
+        base = os.environ.get(var)
+        if base:
+            paths += [os.path.join(base, "Google/Chrome/Application/chrome.exe"),
+                      os.path.join(base, "Microsoft/Edge/Application/msedge.exe")]
+    paths += ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+              "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"]
+    for p in paths:
+        if p and os.path.isfile(p):
+            return p
+    sys.exit("Chrome or Edge is needed to print the report to PDF")
+
+
+def write_pdf(html: str, output: Path) -> None:
+    # No PDF library: an installed browser prints the HTML page to PDF.
+    browser = find_browser()
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        page, pdf = Path(tmp) / "report.html", Path(tmp) / "report.pdf"
+        page.write_text(html, encoding="utf-8")
+        try:
+            subprocess.run([browser, "--headless", "--disable-gpu", "--no-pdf-header-footer",
+                            f"--user-data-dir={Path(tmp) / 'profile'}",
+                            f"--print-to-pdf={pdf}", page.as_uri()],
+                           check=True, capture_output=True, timeout=120)
+        except (OSError, subprocess.SubprocessError) as exc:
+            sys.exit(f"the browser could not create the PDF: {exc}")
+        if not pdf.exists():
+            sys.exit("the browser did not create the PDF")
+        shutil.copyfile(pdf, output)
 
 
 def main() -> int:
     R = compare.collect()
     if any("PARTNER" in a for a in AUTHORS):
         print("warning: AUTHORS still contains the partner placeholder (edit make_report.py)")
-    doc = SimpleDocTemplate(str(OUTPUT), pagesize=A4, leftMargin=2.2 * cm, rightMargin=2.2 * cm,
-                            topMargin=1.9 * cm, bottomMargin=1.9 * cm,
-                            title="minitok vs. tiktoken — ITCS317 Part B", author=", ".join(AUTHORS))
-    doc.build(build_story(R))
+    html = (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
+            f'<meta name="author" content="{", ".join(AUTHORS)}">'
+            f"<title>minitok vs. tiktoken — ITCS317 Part B</title><style>{CSS}</style></head>"
+            f"<body>{''.join(build_story(R))}</body></html>")
+    write_pdf(html, OUTPUT)
     print(f"wrote {OUTPUT.relative_to(ROOT)}")
     return 0
 
